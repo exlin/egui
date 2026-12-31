@@ -73,10 +73,13 @@ fn context(rtl: bool) -> Context {
 #[derive(Clone)]
 struct Capture {
     id: Id,
+
     /// The rect of each button, in reading order (index i = i-th added button).
     buttons: Vec<Rect>,
+
     /// The content clip rect (`ui.clip_rect()` inside the scroll closure).
     clip: Rect,
+
     /// The begin-time viewport rect (`ScrollAreaOutput::inner_rect`).
     inner_rect: Rect,
     content_size: Vec2,

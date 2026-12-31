@@ -2367,11 +2367,12 @@ fn halign_and_justify_row(
     // Measured from the glyphs' advances rather than derived from the widths,
     // so advance-vs-ink discrepancies of the ink glyphs cannot leak into it.
     let ignored_whitespace = if right_anchored_rtl && !justify && !keep_trailing_whitespace {
-        row.glyphs[..glyph_range.0]
-            .iter()
-            .chain(row.glyphs[glyph_range.1..].iter())
-            .map(|glyph| glyph.advance_width)
-            .sum()
+        iter::chain(
+            row.glyphs[..glyph_range.0].iter(),
+            row.glyphs[glyph_range.1..].iter(),
+        )
+        .map(|glyph| glyph.advance_width)
+        .sum()
     } else {
         0.0
     };

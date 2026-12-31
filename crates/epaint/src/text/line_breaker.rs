@@ -269,9 +269,11 @@ mod tests {
             // `grapheme_indices` yields the start of every cluster but never
             // `text.len()`, which is a valid boundary (end of text).
             let boundaries = |needle: usize| {
-                core::iter::once(text.len())
-                    .chain(text.grapheme_indices(true).map(|(i, _)| i))
-                    .any(|i| i == needle)
+                core::iter::chain(
+                    core::iter::once(text.len()),
+                    text.grapheme_indices(true).map(|(i, _)| i),
+                )
+                .any(|i| i == needle)
             };
             assert!(
                 boundaries(range.start) && boundaries(range.end),

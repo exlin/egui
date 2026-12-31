@@ -307,7 +307,7 @@ fn title_is_horizontally_centred_between_the_buttons() {
                         // `Shape::Text::pos` is its reading-start (right) anchor
                         // and the ink extends leftward from it; `pos + size / 2`
                         // would over-measure by a full title width. The tight
-                        // ink bounds translate to the true painted centre in
+                        // ink bounds translate to the true painted center in
                         // either anchoring (same observable as
                         // `egui/tests/widget_text_direction.rs`).
                         Some(
@@ -329,16 +329,16 @@ fn title_is_horizontally_centred_between_the_buttons() {
         assert!(
             matches!(title_center_x, Some(center) if lo < center && center < hi),
             "rtl = {rtl}: the title galley should be painted strictly between the two \
-             buttons (centre {title_center_x:?}, between {lo} and {hi})"
+             buttons (center {title_center_x:?}, between {lo} and {hi})"
         );
-        // Equal grows split the free space evenly, so the title centre must sit at the
+        // Equal grows split the free space evenly, so the title center must sit at the
         // band midpoint: dropping or zeroing one `Atom::grow()` de-centres it by tens of
         // pixels while it stays strictly between the buttons. A small tolerance absorbs
         // paint and rounding.
         assert!(
             matches!(title_center_x, Some(center) if ((lo + hi) * 0.5 - center).abs() < 2.0),
             "rtl = {rtl}: the title galley should be centred between the two buttons \
-             (centre {title_center_x:?}, band midpoint {} between {lo} and {hi})",
+             (center {title_center_x:?}, band midpoint {} between {lo} and {hi})",
             (lo + hi) * 0.5
         );
     }

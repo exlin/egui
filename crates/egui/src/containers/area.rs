@@ -140,6 +140,7 @@ pub struct Area {
     order: Order,
     default_pos: Option<Pos2>,
     default_size: Vec2,
+
     /// The pivot the user explicitly set with [`Self::pivot`], or `None` for the default.
     ///
     /// The default pivot is mirrored to the reading direction

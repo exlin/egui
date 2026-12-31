@@ -167,7 +167,7 @@ fn manual_layout_widget_follows_the_reading_direction_under_rtl() {
     );
 }
 
-/// LTR twin: unchanged behaviour. Under a left-to-right interface the
+/// LTR twin: unchanged behavior. Under a left-to-right interface the
 /// content's reading-start edge is `Reset.left()` and the widget's center
 /// must sit at content-left + offset + size.x/2 — exactly the original
 /// formula's consequence. Green at base and must stay green (the fix's LTR

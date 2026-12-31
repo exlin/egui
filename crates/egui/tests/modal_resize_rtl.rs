@@ -66,6 +66,7 @@ struct Harness {
     screen: Vec2,
     modal_id: Id,
     resize_id: Id,
+
     /// When set, the content is a wide extend-mode label that cannot wrap, so
     /// the modal auto-grows with its content (the no-drag growth path).
     wide: Cell<bool>,

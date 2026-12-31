@@ -15,6 +15,7 @@
 pub(crate) enum WritingDirection {
     /// Left-to-right base direction.
     Ltr,
+
     /// Right-to-left base direction.
     Rtl,
 }

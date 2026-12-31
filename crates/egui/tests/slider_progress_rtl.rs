@@ -22,7 +22,7 @@ use egui::{
 /// Which mirroring mechanism a test case runs under.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Dir {
-    /// No flag, default layout: today's behaviour, byte-identical.
+    /// No flag, default layout: today's behavior, byte-identical.
     Ltr,
 
     /// The interface-direction flag, set before the first frame, in a plain body.
@@ -119,7 +119,7 @@ fn rects_in(output: &FullOutput, widget: Rect, color: Color32) -> Vec<Rect> {
 
 /// The painted rail: the `widgets.inactive.bg_fill` rect that spans the widget's width.
 ///
-/// The rail is as wide as the allocation; the handle rects in the same colour are narrow.
+/// The rail is as wide as the allocation; the handle rects in the same color are narrow.
 fn rail_of(output: &FullOutput, widget: Rect, rail_color: Color32) -> Rect {
     let rails: Vec<Rect> = rects_in(output, widget, rail_color)
         .into_iter()

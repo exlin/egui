@@ -12,7 +12,7 @@
 //! the horizontal delta un-negated under RTL, where offset and content move
 //! together — the same content-space sign stays correct there).
 
-use egui::{CentralPanel, Context, Event, Rect, ScrollArea, accesskit, pos2, vec2};
+use egui::{CentralPanel, Context, Event, Rect, ScrollArea, pos2, vec2};
 
 fn target_id() -> egui::Id {
     egui::Id::unique("scroll_direction_target")

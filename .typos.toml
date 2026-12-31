@@ -7,6 +7,7 @@
 [default.extend-identifiers]
 DocEpilogue = "DocEpilogue" # accesskit::Role::DocEpilogue
 DocPrologue = "DocPrologue" # accesskit::Role::DocPrologue
+Teh = "Teh" # Arabic letter ة (Teh Marbuta) in default_font_coverage test comment
 
 [default.extend-words]
 ime = "ime" # Input Method Editor
@@ -34,6 +35,11 @@ postfix = "suffix"
 # Use the more common spelling
 adaptor = "adapter"
 adaptors = "adapters"
+
+# Legitimate non-English / technical tokens in the RTL work:
+ba = "ba" # variable named after the Arabic letter ب (beh) in bidi tests
+mis = "mis" # prefix in "mis-orders" / "mis-measure" comments
+abd = "abd" # quoted example edit string in ime_surrounding_text test comment
 
 # For consistency we prefer American English:
 aeroplane = "airplane"

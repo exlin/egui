@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor, StagingBufferKind, WgpuError, wgpu};
+use egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor, StagingBufferKind, WgpuError};
 
 /// Adapter/device helper; `None` => skip (no GPU / no backend on this machine).
 fn device_and_queue() -> Option<(wgpu::Device, wgpu::Queue)> {
@@ -179,7 +179,7 @@ fn out_of_bounds_partial_delta_is_error() {
 }
 
 /// A4: `update_egui_texture_from_wgpu_texture` for an id that was never registered is an
-/// error; with a registered id the existing behaviour is unchanged.
+/// error; with a registered id the existing behavior is unchanged.
 #[test]
 fn native_texture_update_for_unknown_id_is_error() {
     let Some((device, _queue)) = device_and_queue() else {

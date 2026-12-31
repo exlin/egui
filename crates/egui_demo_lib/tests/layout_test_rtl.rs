@@ -5,7 +5,7 @@
 //! design), so the demo must resolve the reading direction itself when handing
 //! the layout to `with_layout`: under a right-to-left interface a left-to-right
 //! main direction must be mirrored, so the row's items follow the reading order
-//! (first item rightmost). Under a left-to-right interface the behaviour is
+//! (first item rightmost). Under a left-to-right interface the behavior is
 //! unchanged.
 //!
 //! The test drives the real demo shell (`DemoWindows::ui`) and opens the

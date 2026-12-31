@@ -177,7 +177,7 @@ fn columns_order_is_mirrored_between_directions() {
     // layout as reading the LTR columns from the left edge:
     let mut rtl_mirrored = rtl.clone();
     rtl_mirrored.reverse();
-    for (i, (l, r)) in ltr.iter().zip(rtl_mirrored.iter()).enumerate() {
+    for (i, (l, r)) in core::iter::zip(ltr.iter(), rtl_mirrored.iter()).enumerate() {
         assert!(
             near(l.left(), r.left()) && near(l.right(), r.right()),
             "column {i}: mirrored rtl column ({r:?}) matches ltr column ({l:?})"

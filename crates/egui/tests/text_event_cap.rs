@@ -16,7 +16,7 @@ use core::cell::Cell;
 
 use egui::{
     CentralPanel, Color32, Context, Event, FullOutput, Id, ImeEvent, RawInput, TextBuffer,
-    TextEdit, TextStyle, Ui, accesskit, epaint::text::LayoutJob, pos2,
+    TextEdit, TextStyle, Ui, epaint::text::LayoutJob, pos2,
 };
 
 const MAX: usize = egui::MAX_TEXT_EVENT_CHARS;

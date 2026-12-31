@@ -3,7 +3,7 @@
 //! Mixed-direction text (e.g. a filename like `تقرير ٢٠٢٦.pdf` in an RTL label) must be
 //! laid out in *visual* order: runs of characters that share one resolved embedding
 //! level are shaped in their own direction and then placed left-to-right in the order
-//! given by UAX #9 rule L2. Shaping the runs in logical order (the historic behaviour)
+//! given by UAX #9 rule L2. Shaping the runs in logical order (the historic behavior)
 //! renders the line backwards.
 //!
 //! The resolution itself (X/W/N/I rules, including bracket pairing) is delegated to the
@@ -56,7 +56,7 @@ pub(crate) fn segment_into_bidi_runs(segment: &str, base_level: Level, out: &mut
     // reordering can arise (numbers stay at even levels, which shape identically).
     // This keeps the overwhelmingly common pure-LTR case scan-free (the one small
     // allocation for the single-run vector still happens) and byte-identical to the
-    // pre-bidi behaviour. Non-ASCII pure-LTR text pays full UAX #9 resolution per
+    // pre-bidi behavior. Non-ASCII pure-LTR text pays full UAX #9 resolution per
     // layout, but the crate's own `is_pure_ltr` early-return keeps its output
     // identical, and the galley cache amortizes the cost.
     if base_level == Level::ltr() && segment.is_ascii() {

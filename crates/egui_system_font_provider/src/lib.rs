@@ -144,20 +144,20 @@ impl FontProvider for SystemFontProvider {
             let from_generic_families = {
                 let mut query = collection.query(source_cache);
                 query.set_families(
-                    generics
-                        .iter()
-                        .copied()
-                        .chain([
-                            GenericFamily::SystemUi,
-                            GenericFamily::Emoji,
-                            GenericFamily::Math,
-                            GenericFamily::Serif,
-                        ])
-                        .chain(
-                            (!generics.contains(&GenericFamily::Monospace))
-                                .then_some(GenericFamily::Monospace),
-                        )
-                        .map(QueryFamily::Generic),
+                    core::iter::chain(
+                        core::iter::chain(
+                            generics.iter().copied(),
+                            [
+                                GenericFamily::SystemUi,
+                                GenericFamily::Emoji,
+                                GenericFamily::Math,
+                                GenericFamily::Serif,
+                            ],
+                        ),
+                        (!generics.contains(&GenericFamily::Monospace))
+                            .then_some(GenericFamily::Monospace),
+                    )
+                    .map(QueryFamily::Generic),
                 );
                 find_font(&mut query, base_char)
             };
@@ -316,9 +316,7 @@ fn has_arabic_shaping(font_ref: &skrifa::FontRef<'_>) -> bool {
 /// so the feature list offset is resolved manually.
 fn gsub_feature_list<'a>(font_ref: &skrifa::FontRef<'a>) -> Option<FeatureList<'a>> {
     let gsub = font_ref.gsub().ok()?;
-    gsub.feature_list_offset()
-        .resolve(gsub.offset_data())
-        .and_then(|feature_list| feature_list.ok())
+    gsub.feature_list_offset().resolve(gsub.offset_data())?.ok()
 }
 
 /// Does a GSUB feature list contain every tag in `needed`?

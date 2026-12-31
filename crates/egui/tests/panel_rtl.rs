@@ -141,7 +141,7 @@ fn start_panel_lands_at_the_reading_start() {
 /// `Panel::end` is the exact mirror of `Panel::start` in both directions.
 #[test]
 fn end_panel_mirrors_start() {
-    // LTR: `end` sits on the right half, mirroring `start` about the screen centre:
+    // LTR: `end` sits on the right half, mirroring `start` about the screen center:
     let ltr_start = panel_rect(false, Panel::start);
     let ltr_end = panel_rect(false, Panel::end);
     assert!(
@@ -150,7 +150,7 @@ fn end_panel_mirrors_start() {
     );
     assert!(
         (ltr_end.center().x - (SCREEN.x - ltr_start.center().x)).abs() <= 1.0,
-        "LTR: end should mirror start about the screen centre \
+        "LTR: end should mirror start about the screen center \
          (start {ltr_start:?}, end {ltr_end:?})"
     );
     assert!(
@@ -159,7 +159,7 @@ fn end_panel_mirrors_start() {
          (start {ltr_start:?}, end {ltr_end:?})"
     );
 
-    // RTL: `end` sits on the left half, mirroring `start` about the screen centre:
+    // RTL: `end` sits on the left half, mirroring `start` about the screen center:
     let rtl_start = panel_rect(true, Panel::start);
     let rtl_end = panel_rect(true, Panel::end);
     assert!(
@@ -168,7 +168,7 @@ fn end_panel_mirrors_start() {
     );
     assert!(
         (rtl_end.center().x - (SCREEN.x - rtl_start.center().x)).abs() <= 1.0,
-        "RTL: end should mirror start about the screen centre \
+        "RTL: end should mirror start about the screen center \
          (start {rtl_start:?}, end {rtl_end:?})"
     );
     assert!(

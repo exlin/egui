@@ -14,6 +14,7 @@ use egui::{
     Align2, Color32, Context, FontId, FullOutput, Pos2, RawInput, Rect, Ui, Vec2, pos2,
     text::TextDirection, vec2,
 };
+
 fn input(size: Vec2) -> RawInput {
     RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),

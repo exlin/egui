@@ -1652,7 +1652,7 @@ fn letter_key(
     }
 
     match keyboard_layout_is_latin {
-        // The integration reports nothing: today's behaviour, unchanged.
+        // The integration reports nothing: today's behavior, unchanged.
         None => logical_key.or(physical_key),
 
         // A known non-Latin layout is active: ignore the layout-typed key and
@@ -2951,7 +2951,7 @@ mod letter_key_tests {
         ),
         // A known non-Latin layout with a non-QWERTY Latin layout: the layout-typed
         // key (the synthetic `Some(...)` logicals here stand in for "whatever the
-        // active layout types") is ignored in favour of the Latin-layout character.
+        // active layout types") is ignored in favor of the Latin-layout character.
         (
             "dvorak-ru+quote-char",
             Some(Key::Q),

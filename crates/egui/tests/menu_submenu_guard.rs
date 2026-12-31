@@ -84,18 +84,24 @@ struct Harness {
     ctx: Context,
     with_header: bool,
     next_time: Cell<f64>,
+
     /// Drives `Popup::open` (read at construction each pass). Flipped to `false` by the
     /// harness's emulation of the title's toggle when the title is clicked.
     open_flag: Rc<Cell<bool>>,
+
     /// Set to true at the top of the parent popup body each pass; cleared by the harness
     /// before every pass, so it reads "did the body run on the last pass".
     body_ran: Rc<Cell<bool>>,
+
     /// `MenuState::open_item` of the parent menu, captured at the end of the body.
     open_item: Rc<RefCell<Option<Id>>>,
+
     /// The rows as laid out on the last pass.
     rows: Rc<RefCell<Vec<CapturedRow>>>,
+
     /// The `ScrollArea`'s vertical scroll offset, read at construction each pass.
     scroll_offset: Rc<Cell<f32>>,
+
     /// The body Ui's `item_spacing` (the y axis is zeroed after capture, so rows touch).
     item_spacing: Rc<RefCell<Vec2>>,
     popup_id: Rc<RefCell<Option<Id>>>,
@@ -476,7 +482,7 @@ fn an_open_submenu_is_not_closed_by_the_guard() {
 
         // Move the pointer out of the menu before scrolling: while the rows shift, the
         // pointer must not sit over another (visible) row, or egui's own hover-switch
-        // would close this submenu and open that row's — stock behaviour, not the guard.
+        // would close this submenu and open that row's — stock behavior, not the guard.
         let park = pos2(600.0, 300.0);
         assert!(
             !h.popup_rect().contains(park),
@@ -549,7 +555,7 @@ fn an_open_submenus_hidden_row_survives_hovering_over_its_rect_inside_the_menu()
 
         // Move the pointer out of the menu before scrolling: while the rows shift, the
         // pointer must not sit over another (visible) row, or egui's own hover-switch
-        // would close this submenu and open that row's — stock behaviour, not the guard.
+        // would close this submenu and open that row's — stock behavior, not the guard.
         let park = pos2(600.0, 300.0);
         assert!(
             !h.popup_rect().contains(park),

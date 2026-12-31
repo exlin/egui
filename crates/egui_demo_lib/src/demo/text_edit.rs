@@ -6,6 +6,7 @@ use egui::{Align, Align2, AtomExt as _};
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct TextEditDemo {
     pub text: String,
+
     /// `None` ("Auto") = the field's reading-start default, the HTML
     /// `dir=rtl`-input convention: the text/placeholder hug the reading start
     /// (left under a left-to-right interface, right under a right-to-left

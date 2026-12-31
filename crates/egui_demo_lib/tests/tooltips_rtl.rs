@@ -3,7 +3,7 @@
 //! The Tooltips window has two columns: the central "misc tests" pane is the
 //! first-read column and the side scroll pane is the second-read one. The side
 //! pane must therefore anchor at the *reading end* (`egui::Panel::end`): to the
-//! right of the misc pane in a left-to-right interface (unchanged behaviour) and
+//! right of the misc pane in a left-to-right interface (unchanged behavior) and
 //! to its left when the interface is right-to-left, so the column order follows
 //! the reading direction instead of staying LTR.
 //!

@@ -3,7 +3,7 @@
 //! [`egui::UiBuilder::language`]/[`egui::Ui::language`], and the widget
 //! stamping of `LayoutJob::language`.
 //!
-//! No behaviour change for `language: None` is also asserted here:
+//! No behavior change for `language: None` is also asserted here:
 //! the default context language is `None` and setting a language changes no
 //! layout geometry.
 

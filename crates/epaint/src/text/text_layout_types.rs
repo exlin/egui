@@ -22,6 +22,7 @@ pub enum TextDirection {
     /// The text reads left-to-right (the historic default).
     #[default]
     LeftToRight,
+
     /// The text reads right-to-left.
     RightToLeft,
 }
@@ -113,7 +114,7 @@ pub struct LayoutJob {
     ///
     /// If `None`, the direction is inferred from the first strong character
     /// (UAX #9 `dir=auto`), falling back to [`TextDirection::LeftToRight`] —
-    /// the historic behaviour for LTR-resolving text.
+    /// the historic behavior for LTR-resolving text.
     /// Pin `Some(TextDirection::LeftToRight)` to force the old anchoring for RTL content.
     ///
     /// Note that layout normalizes the job: a returned galley's job carries the
@@ -778,7 +779,7 @@ pub struct TextWrapping {
     /// These scripts need dictionary-based line breaking ([UAX #14] class SA).
     /// `None` (the default) uses the built-in breaker: the bundled dictionary
     /// when the `sea_dictionary` feature is enabled, otherwise no extra break
-    /// opportunities (behaviour identical to egui 0.37). Applications with their
+    /// opportunities (behavior identical to egui 0.37). Applications with their
     /// own segmenter (ICU, `HarfBuzz`, OS text services) install it here.
     ///
     /// The breaker is consulted once per layout with the full
@@ -1506,7 +1507,7 @@ impl Row {
     /// ranges into [`Self::glyphs`], where a new cell starts at glyph 0 and at
     /// every glyph with a positive advance (zero-advance glyphs are the
     /// continuations of the cluster before them; a genuinely zero-advance
-    /// *base* merges into its neighbour — the same grouping and the same
+    /// *base* merges into its neighbor — the same grouping and the same
     /// documented approximation the row-level mapping ([`Self::char_at_rtl`])
     /// and the accessibility `TextRun` builder make). An empty row yields no
     /// cells. The level of a cell is its first glyph's `bidi_level`.
@@ -2341,6 +2342,7 @@ impl Galley {
 pub enum WordStep {
     /// A word-edge landing within the row.
     Within(CCursor),
+
     /// No word edge in the stepping direction within the row: the caller
     /// continues with the whole-text logical word step — forward (toward the
     /// reading end) when `reading_forward`, backward otherwise — and clamps
@@ -2357,6 +2359,7 @@ pub enum WordStep {
     Exit {
         /// Which whole-text logical word step to continue with.
         reading_forward: bool,
+
         /// The clamp window for the logical step's result; empty means never
         /// clamp.
         row_range: Range<CharIndex>,

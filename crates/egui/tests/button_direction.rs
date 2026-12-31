@@ -518,7 +518,7 @@ fn window_title_bar_atoms_do_not_double_mirror() {
         assert_eq!(
             close_center_x < title.left(),
             want_close_left,
-            "the close button sits at the reading start (rtl = {rtl}: close centre {close_center_x}, \
+            "the close button sits at the reading start (rtl = {rtl}: close center {close_center_x}, \
              title {title:?})"
         );
     }

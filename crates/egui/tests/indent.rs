@@ -1,4 +1,4 @@
-//! Regression tests for the reading-direction behaviour of [`egui::Ui::indent`]:
+//! Regression tests for the reading-direction behavior of [`egui::Ui::indent`]:
 //! the indented child rect and the indent guide vline (plus the opt-in end stub)
 //! follow the reading edge — an RTL-preferring vertical layout or
 //! [`egui::Style::right_to_left`] mirrors today's left-to-right geometry.

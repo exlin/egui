@@ -54,7 +54,7 @@ fn growing_area_rects(rtl: bool, root: Pos2) -> [Rect; 2] {
     ctx.set_right_to_left(rtl);
     let id = Id::unique("area-rtl-grow");
     let mut rects: [Option<Rect>; 2] = [None, None];
-    for (frame, width) in (0..3).zip([None, Some(100.0), Some(200.0)]) {
+    for (frame, width) in core::iter::zip(0..3, [None, Some(100.0), Some(200.0)]) {
         run(&ctx, vec![], &mut |ui| {
             let response = Area::new(id).fixed_pos(root).show(ui.ctx(), |ui| {
                 if let Some(width) = width {
@@ -113,7 +113,7 @@ fn explicit_pivot_rects(rtl: bool, pivot: Align2, root: Pos2) -> [Rect; 2] {
     ctx.set_right_to_left(rtl);
     let id = Id::unique("area-rtl-explicit-pivot");
     let mut rects: [Option<Rect>; 2] = [None, None];
-    for (frame, width) in (0..3).zip([None, Some(100.0), Some(200.0)]) {
+    for (frame, width) in core::iter::zip(0..3, [None, Some(100.0), Some(200.0)]) {
         run(&ctx, vec![], &mut |ui| {
             let response = Area::new(id)
                 .pivot(pivot)

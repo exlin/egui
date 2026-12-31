@@ -499,7 +499,7 @@ fn ime_preedit_case(base: String, preedit: &str, active_range: Option<Range<usiz
     assert!(preedit_painted, "{what}: preedit text should be painted");
 
     // The underline stretches: horizontal line segments under the composition,
-    // coloured with the active or the inactive IME underline stroke.
+    // colored with the active or the inactive IME underline stroke.
     let ime = harness.ctx.global_style().visuals.ime_composition;
     let mut active_underlines = Vec::new();
     let mut inactive_underlines = Vec::new();
@@ -780,7 +780,8 @@ fn test_text_edit_rtl_typing_caret_after_backspace() {
         harness.key_press(egui::Key::Backspace);
         harness.run();
 
-        let expected: String = chars[..k - 1].iter().chain(chars[k..].iter()).collect();
+        let expected: String =
+            core::iter::chain(chars[..k - 1].iter(), chars[k..].iter()).collect();
         assert_eq!(
             harness.get_by_role(Role::TextInput).value(),
             Some(expected),

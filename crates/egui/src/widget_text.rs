@@ -936,6 +936,7 @@ pub(crate) enum DirectionStamp {
     /// Latin-first or digits-only value still reads (and orders mixed runs)
     /// as a right-to-left row.
     Field,
+
     /// Labels defer to first-strong inference: direction-agnostic runs (the
     /// menu check mark, icons) keep their anchoring unchanged.
     Label,

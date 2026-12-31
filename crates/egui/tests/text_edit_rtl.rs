@@ -463,7 +463,7 @@ fn select_all_highlights_the_visual_range() {
 /// An overflowing singleline field scrolls to reveal the caret: an RTL field
 /// slides its text rightward to expose the visually-left reading end, and
 /// returning to text-start re-anchors the text at the reading start. The LTR
-/// behaviour keeps working.
+/// behavior keeps working.
 #[test]
 fn singleline_overflow_scrolls_to_the_caret() {
     for (rtl, caret_index) in [(true, 40), (true, 0), (false, 40)] {
@@ -513,7 +513,7 @@ fn singleline_overflow_scrolls_to_the_caret() {
             ),
             (false, 40) => assert!(
                 caret_inside,
-                "the LTR scroll behaviour must keep working (caret {:?}, field {field:?})",
+                "the LTR scroll behavior must keep working (caret {:?}, field {field:?})",
                 caret[0]
             ),
             _ => unreachable!(),

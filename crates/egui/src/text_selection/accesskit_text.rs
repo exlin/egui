@@ -65,7 +65,7 @@ impl TextRunInfo {
         // Cluster boundaries: the first glyph of the run starts a cluster, and
         // a new cluster starts at every glyph with a positive advance
         // (zero-advance glyphs are continuations of the cluster before them;
-        // a genuinely zero-advance *base* merges into its neighbour — the same
+        // a genuinely zero-advance *base* merges into its neighbor — the same
         // approximation the row-level mapping makes).
         let mut clusters: Vec<Range<usize>> = Vec::new();
         let mut start = 0;
@@ -571,6 +571,7 @@ struct RunNodeData {
     character_positions: Vec<f32>,
     character_widths: Vec<f32>,
     is_rtl: bool,
+
     /// The run's horizontal extent, row-relative.
     x0: f32,
     x1: f32,

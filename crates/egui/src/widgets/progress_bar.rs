@@ -188,7 +188,7 @@ impl Widget for ProgressBar {
                 let forward = ui.forward();
                 // The arc orbits the fill's progress-front edge (the reading-start side of the
                 // fill under RTL) and sweeps the mirrored way, so the loading indicator mirrors
-                // about the bar's centre line with the interface direction — deliberately
+                // about the bar's center line with the interface direction — deliberately
                 // unlike the bare `Spinner`, which never mirrors (see `Spinner::paint_at`).
                 let orbit_center = if rtl {
                     inner_rect.left_center()

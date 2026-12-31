@@ -97,7 +97,7 @@ pub struct RawInput {
     /// id (e.g. `"ar-EG"`).
     ///
     /// `None` means the integration doesn't know (the default, and today's
-    /// behaviour). egui uses the locale to resolve the default reading
+    /// behavior). egui uses the locale to resolve the default reading
     /// direction when the direction preference is
     /// [`crate::DirectionPreference::System`]; an unknown locale falls back to
     /// a left-to-right interface. Integrations that know the locale report it
@@ -108,7 +108,7 @@ pub struct RawInput {
 
     /// Is the currently active keyboard layout a Latin (QWERTY-family) layout?
     ///
-    /// `None` means the integration doesn't know (the default, and today's behaviour).
+    /// `None` means the integration doesn't know (the default, and today's behavior).
     ///
     /// When a non-Latin layout is active, the keys the layout *types* are not useful
     /// for letter shortcuts: with a Russian layout active, the keys the user thinks
@@ -126,7 +126,7 @@ pub struct RawInput {
     /// integration knows it.
     ///
     /// `None` means the integration doesn't know (the default, and today's
-    /// behaviour). Report [`Some`]`(`[`ReadingDirection::Rtl`]`)` when the
+    /// behavior). Report [`Some`]`(`[`ReadingDirection::Rtl`]`)` when the
     /// active primary layout writes a right-to-left script (Arabic, Hebrew,
     /// Persian, …), independent of whether it is also Latin. Widgets can use
     /// this to follow the layout's direction before the user types anything —

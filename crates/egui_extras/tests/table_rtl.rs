@@ -149,7 +149,7 @@ fn table_columns_follow_the_reading_direction() {
         }
 
         // A new line restarts at the same reading-start edge:
-        for (i, (a, b)) in first.iter().zip(second.iter()).enumerate() {
+        for (i, (a, b)) in core::iter::zip(first.iter(), second.iter()).enumerate() {
             assert!(
                 (a.left() - b.left()).abs() <= TOLERANCE
                     && (a.right() - b.right()).abs() <= TOLERANCE,

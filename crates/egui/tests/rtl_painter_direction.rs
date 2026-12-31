@@ -145,9 +145,9 @@ fn start_and_end_align2_mirror() {
     );
 }
 
-/// The bar rect and the one rect painted in the widget's own fill colour
+/// The bar rect and the one rect painted in the widget's own fill color
 /// (`selection.bg_fill` at `color_factor == bright == 1.0`, the non-animated fill),
-/// so the colour match is exact by construction.
+/// so the color match is exact by construction.
 fn painted_fill(rtl: bool, progress: f32) -> (Rect, Rect) {
     let ctx = ctx_with_direction(rtl);
     let mut bar = Rect::NOTHING;
@@ -234,7 +234,7 @@ fn progress_fill_hugs_the_reading_start() {
 
 /// The indeterminate arc orbits the fill's progress-front edge and sweeps the mirrored
 /// way: at equal times each RTL arc point is the x-mirror of the LTR point within the bar
-/// (same count, same y), so the loading indicator mirrors about the bar's centre line.
+/// (same count, same y), so the loading indicator mirrors about the bar's center line.
 #[test]
 fn progress_indeterminate_arc_mirrors_about_the_bar_center() {
     /// The bar rect and the arc's points, at a fixed time.
@@ -276,7 +276,7 @@ fn progress_indeterminate_arc_mirrors_about_the_bar_center() {
             // The offsets of each mirrored pair within their own bars sum to the bar
             // width. Formulated per bar, so it holds wherever each direction places it:
             // the orbit stays anchored at the fill's progress-front edge and the sweep
-            // flips, which is the arc mirrored about the bar's centre line.
+            // flips, which is the arc mirrored about the bar's center line.
             let ltr_into = l.x - ltr_bar.left();
             let rtl_into = r.x - rtl_bar.left();
             assert!(
