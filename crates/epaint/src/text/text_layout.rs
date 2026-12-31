@@ -3086,7 +3086,6 @@ fn segment_into_runs(
 ///
 /// The caller should iterate `glyph_infos()` / `glyph_positions()` (both
 /// `Copy` slices) and convert font units to pixels using `metrics.px_scale_factor`.
-
 /// After iteration, recycle the buffer via `buffer.clear()`.
 ///
 /// `direction` is the run's resolved bidi direction (UAX #9): it is pinned on the
