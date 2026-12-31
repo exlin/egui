@@ -10,7 +10,6 @@
 //! `unicode-bidi` crate; this module turns its resolved per-byte levels into maximal
 //! runs in visual order for the shaper.
 
-use alloc::vec::Vec;
 use core::ops::Range;
 
 use unicode_bidi::{Level, ParagraphBidiInfo};

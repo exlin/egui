@@ -6,8 +6,8 @@ use core::ops::RangeInclusive;
 
 use crate::{
     Direction, DragValue, EventFilter, Id, Key, NumExt as _, Pos2, Rangef, Rect, Response,
-    TextStyle, Ui, Vec2, WidgetText, emath, epaint, lerp, pos2, remap, remap_clamp, style,
-    style::HandleShape, vec2,
+    TextStyle, Ui, Vec2, WidgetText, lerp, pos2, remap, remap_clamp, style, style::HandleShape,
+    vec2,
 };
 
 use super::drag_value::clamp_value_to_range;
@@ -21,7 +21,7 @@ const INFINITY: f64 = f64::INFINITY;
 const INF_RANGE_MAGNITUDE: f64 = 10.0;
 
 /// How values are spread along a slider's rail.
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct SliderSpec {
     /// Give the small values as much of the rail as the large ones.
     pub logarithmic: bool,
@@ -298,7 +298,7 @@ impl SliderCore<'_> {
                 .handle_shape
                 .unwrap_or_else(|| ui.style().visuals.handle_shape),
             range: self.range.clone(),
-            spec: self.spec.clone(),
+            spec: self.spec,
             rect,
             is_rtl: ui.is_rtl() || ui.layout().main_dir() == Direction::RightToLeft,
         }

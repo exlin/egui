@@ -1,6 +1,6 @@
 use alloc::sync::Arc;
 
-use emath::{Rect, TSTransform};
+use emath::{GuiRounding as _, Rect, TSTransform};
 use epaint::text::{CharIndex, Galley, LayoutJob, TextWrapMode, cursor::CCursor};
 
 use crate::{
@@ -11,7 +11,6 @@ use crate::{
     WidgetInfo, WidgetText, WidgetWithState,
     class::{ClassName, Classes, HasClasses},
     emath::ReadingDirection,
-    epaint,
     os::OperatingSystem,
     output::OutputEvent,
     response,
@@ -100,6 +99,14 @@ pub struct TextEdit<'t> {
     return_key: Option<KeyboardShortcut>,
     background_color: Option<Color32>,
     classes: Classes,
+}
+
+fn default_align(multiline: bool) -> Align2 {
+    if multiline {
+        Align2::LEFT_TOP
+    } else {
+        Align2::LEFT_CENTER
+    }
 }
 
 impl WidgetWithState for TextEdit<'_> {
@@ -410,8 +417,10 @@ impl<'t> TextEdit<'t> {
 
     /// Set the align of the inner text.
     ///
-    /// The default hugs the field's reading-start edge: left under a left-to-right
-    /// interface, right under a right-to-left one.
+    /// The default comes from the style's `align2`, which hugs the field's reading-start
+    /// edge (left under a left-to-right interface, mirrored to the right under a
+    /// right-to-left one), falling back to [`Align2::LEFT_CENTER`] for singleline text and
+    /// [`Align2::LEFT_TOP`] for multiline text.
     #[inline]
     pub fn align(mut self, align: Align2) -> Self {
         self.align = Some(align);
@@ -422,7 +431,8 @@ impl<'t> TextEdit<'t> {
     #[deprecated = "Use `align` instead"]
     #[inline]
     pub fn horizontal_align(mut self, align: Align) -> Self {
-        self.align.get_or_insert(Align2::LEFT_TOP).set_x(align);
+        let default_align = default_align(self.multiline);
+        self.align.get_or_insert(default_align).set_x(align);
         self
     }
 
@@ -430,7 +440,8 @@ impl<'t> TextEdit<'t> {
     #[deprecated = "Use `align` instead"]
     #[inline]
     pub fn vertical_align(mut self, align: Align) -> Self {
-        self.align.get_or_insert(Align2::LEFT_TOP).set_y(align);
+        let default_align = default_align(self.multiline);
+        self.align.get_or_insert(default_align).set_y(align);
         self
     }
 
@@ -555,7 +566,7 @@ impl<'t> TextEdit<'t> {
 
         let align = align
             .or(atom_layout_style.align2)
-            .unwrap_or_else(|| ui.layout().align2());
+            .unwrap_or_else(|| default_align(multiline));
 
         let text_color = text_color
             .or_else(|| ui.visuals().override_text_color)
@@ -959,7 +970,16 @@ impl<'t> TextEdit<'t> {
             );
 
             if did_interact || response.clicked() {
-                ui.memory_mut(|mem| mem.request_focus(response.id));
+                // A new press moves the caret, so it ends any composition even when this
+                // widget already has focus. The frames of a drag that follows must not:
+                // on Android an interrupt hides and re-shows the soft keyboard (#8884).
+                let new_press = ui.input(|i| i.pointer.any_pressed());
+                ui.memory_mut(|mem| {
+                    mem.request_focus(response.id);
+                    if new_press {
+                        mem.interrupt_ime();
+                    }
+                });
                 state.cursor_purpose = TextEditCursorPurpose::Selection;
 
                 state.last_interaction_time = ui.input(|i| i.time);
@@ -999,7 +1019,10 @@ impl<'t> TextEdit<'t> {
                 .set_char_range(Some(CCursorRange::one(ccursor)));
             state.cursor_purpose = TextEditCursorPurpose::Selection;
             state.last_interaction_time = ui.input(|i| i.time);
-            ui.memory_mut(|mem| mem.request_focus(id));
+            ui.memory_mut(|mem| {
+                mem.request_focus(id);
+                mem.interrupt_ime(); // the text was inserted at the click position
+            });
 
             text_changed = true;
             ui.ctx().request_repaint(); // The galley is now stale
@@ -1102,6 +1125,9 @@ impl<'t> TextEdit<'t> {
         } else {
             state.text_offset = align_offset;
         }
+
+        // Centered text can land between pixels, which blurs it:
+        let galley_pos = galley_pos.round_to_pixels(ui.pixels_per_point());
 
         let selection_changed = if let (Some(cursor_range), Some(prev_cursor_range)) =
             (cursor_range, prev_cursor_range)

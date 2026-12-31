@@ -11,7 +11,7 @@
 //!
 //! [UAX #14]: https://www.unicode.org/reports/tr14/#SA
 
-use alloc::{sync::Arc, vec::Vec};
+use alloc::sync::Arc;
 use core::ops::Range;
 
 /// Finds word boundaries in text, for line-breaking scripts that are written

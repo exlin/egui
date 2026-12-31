@@ -5,7 +5,7 @@ use crate::{
 };
 use alloc::sync::Arc;
 use core::ops::{Deref, DerefMut};
-use emath::{Align2, GuiRounding as _, NumExt as _, Rect, Vec2, vec2};
+use emath::{Align2, GuiRounding as _, NumExt as _, Rect, Vec2};
 use epaint::text::TextWrapMode;
 use epaint::{Color32, Galley};
 use smallvec::SmallVec;
@@ -508,7 +508,7 @@ impl<'atom> SizedContainerAtom<'atom> {
         })
     }
 
-    pub fn iter_texts(&self) -> impl Iterator<Item = &Arc<Galley>> + use<'atom, '_> {
+    pub fn iter_texts(&self) -> impl Iterator<Item = &Arc<Galley>> {
         self.iter_kinds().filter_map(|kind| {
             if let SizedAtomKind::Text(text) = kind {
                 Some(text)
@@ -518,7 +518,7 @@ impl<'atom> SizedContainerAtom<'atom> {
         })
     }
 
-    pub fn iter_texts_mut(&mut self) -> impl Iterator<Item = &mut Arc<Galley>> + use<'atom, '_> {
+    pub fn iter_texts_mut(&mut self) -> impl Iterator<Item = &mut Arc<Galley>> {
         self.iter_kinds_mut().filter_map(|kind| {
             if let SizedAtomKind::Text(text) = kind {
                 Some(text)
@@ -643,11 +643,13 @@ impl<'atom> SizedContainerAtom<'atom> {
 
             match sized.kind {
                 SizedAtomKind::Text(galley) => {
-                    // The galley paints relative to its own rect, so one with a
-                    // non-`Align::LEFT` halign (e.g. a user-supplied `LayoutJob`) paints
-                    // filling its allocated rect, extending left of the cell origin —
-                    // by design, also under pure LTR.
-                    let paint_pos = item_rect.min - vec2(galley.rect.left(), 0.0);
+                    // `galley.rect.min` is non-zero for galleys with a non-left `halign`.
+                    let text_pos = sized
+                        .align
+                        .align_size_within_rect(galley.size(), item_rect)
+                        .min
+                        - galley.rect.min.to_vec2();
+
                     if let Some(response) = selection_response {
                         // Route through the label selection machinery, which also
                         // paints the galley. `Stroke::NONE` keeps the rendering
@@ -655,13 +657,13 @@ impl<'atom> SizedContainerAtom<'atom> {
                         LabelSelectionState::label_text_selection(
                             ui,
                             response,
-                            paint_pos,
+                            text_pos,
                             galley,
                             fallback_text_color,
                             Stroke::NONE,
                         );
                     } else {
-                        ui.painter().galley(paint_pos, galley, fallback_text_color);
+                        ui.painter().galley(text_pos, galley, fallback_text_color);
                     }
                 }
                 SizedAtomKind::Image { image, size: _ } => {

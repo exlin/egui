@@ -1,7 +1,7 @@
 use crate::{
-    AsIdSalt, Context, Id, IdSalt, InnerResponse, NumExt as _, Rect, Response, Role, Sense,
-    TextStyle, TextWrapMode, Ui, UiBuilder, UiKind, UiStackInfo, WidgetInfo, WidgetText, emath,
-    epaint, pos2, remap, remap_clamp, vec2,
+    AsIdSalt, Atom, AtomExt as _, Atoms, Context, Frame, Id, IdSalt, InnerResponse, IntoAtoms,
+    Margin, NumExt as _, Rect, Response, Role, Sense, TextStyle, TextWrapMode, Ui, UiBuilder,
+    UiKind, UiStackInfo, WidgetAtom, WidgetInfo, pos2, remap, remap_clamp, vec2,
 };
 use emath::GuiRounding as _;
 use epaint::StrokeKind;
@@ -377,8 +377,8 @@ pub type IconPainter = Box<dyn FnOnce(&mut Ui, f32, &Response)>;
 ///
 /// If you want to customize the header contents, see [`CollapsingState::show_header`].
 #[must_use = "You should call .show()"]
-pub struct CollapsingHeader {
-    text: WidgetText,
+pub struct CollapsingHeader<'a> {
+    atoms: Atoms<'a>,
     default_open: bool,
     open: Option<bool>,
     id_salt: IdSalt,
@@ -387,20 +387,23 @@ pub struct CollapsingHeader {
     selected: bool,
     show_background: bool,
     icon: Option<IconPainter>,
+    wrap_mode: Option<TextWrapMode>,
 }
 
-impl CollapsingHeader {
+impl<'a> CollapsingHeader<'a> {
     /// The [`CollapsingHeader`] starts out collapsed unless you call `default_open`.
     ///
-    /// The label is used as an [`Id`] source.
-    /// If the label is unique and static this is fine,
-    /// but if it changes or there are several [`CollapsingHeader`] with the same title
+    /// The header can be any [`crate::Atom`]s, e.g. text and images.
+    ///
+    /// The contents of the header are used as an [`Id`] source (see [`Atoms::salt`]).
+    /// If they are unique and static this is fine,
+    /// but if they change or there are several [`CollapsingHeader`] with the same title
     /// you need to provide a unique id source with [`Self::id_salt`].
-    pub fn new(text: impl Into<WidgetText>) -> Self {
-        let text = text.into();
-        let id_salt = IdSalt::new(text.text());
+    pub fn new(atoms: impl IntoAtoms<'a>) -> Self {
+        let atoms = atoms.into_atoms();
+        let id_salt = atoms.salt();
         Self {
-            text,
+            atoms,
             default_open: false,
             open: None,
             id_salt,
@@ -409,12 +412,13 @@ impl CollapsingHeader {
             selected: false,
             show_background: false,
             icon: None,
+            wrap_mode: None,
         }
     }
 
     /// Show a collapsing header where you draw the header contents yourself.
     ///
-    /// Unlike [`Self::new`], which only takes a text label, the header here is an
+    /// Unlike [`Self::new`], which only takes non-interactive atoms, the header here is an
     /// arbitrary closure, so you can put e.g. checkboxes, buttons or several widgets
     /// next to the expand/collapse arrow. Only the arrow toggles the open state.
     ///
@@ -502,6 +506,16 @@ impl CollapsingHeader {
         self
     }
 
+    /// What to do with a header wider than the available space. Default: [`TextWrapMode::Extend`].
+    ///
+    /// With [`TextWrapMode::Truncate`] a long title is cut short with an ellipsis,
+    /// so the header never grows wider than its parent. Accessibility tools still get the full title.
+    #[inline]
+    pub fn wrap_mode(mut self, wrap_mode: TextWrapMode) -> Self {
+        self.wrap_mode = Some(wrap_mode);
+        self
+    }
+
     /// Use the provided function to render a different [`CollapsingHeader`] icon.
     /// Defaults to a triangle that animates as the [`CollapsingHeader`] opens and closes.
     ///
@@ -532,7 +546,7 @@ struct Prepared {
     openness: f32,
 }
 
-impl CollapsingHeader {
+impl CollapsingHeader<'_> {
     fn begin(self, ui: &mut Ui) -> Prepared {
         assert!(
             ui.layout().main_dir().is_vertical(),
@@ -540,7 +554,7 @@ impl CollapsingHeader {
         );
         let Self {
             icon,
-            text,
+            mut atoms,
             default_open,
             open,
             id_salt,
@@ -548,65 +562,38 @@ impl CollapsingHeader {
             selectable,
             selected,
             show_background,
+            wrap_mode,
         } = self;
 
-        // TODO(emilk): horizontal layout, with icon and text as labels. Insert background behind using Frame.
-
         let id = ui.make_persistent_id(id_salt);
-        let button_padding = ui.spacing().button_padding;
+        let text = atoms.text().map(String::from);
 
-        let available = ui.available_rect_before_wrap();
-        // The icon column and the text anchor follow the reading direction: the
-        // icon column sits at the reading edge and the text extends
-        // reading-forward from it.
-        let rtl = ui.is_rtl();
-        let text_anchor_x = if rtl {
-            available.max.x - ui.spacing().indent
-        } else {
-            available.min.x + ui.spacing().indent
-        };
-        let wrap_width = if rtl {
-            text_anchor_x - available.min.x
-        } else {
-            available.max.x - text_anchor_x
-        };
-        let galley = text.into_galley(
-            ui,
-            Some(TextWrapMode::Extend),
-            wrap_width,
-            TextStyle::Button,
-        );
-        let text_end_x = if rtl {
-            text_anchor_x - galley.size().x
-        } else {
-            text_anchor_x + galley.size().x
-        };
+        let spacing = ui.spacing();
+        let gap = spacing.icon_spacing;
+        let mut margin = Margin::from(spacing.button_padding);
+        margin.left = 0;
+        let mut min_size = spacing.interact_size;
 
-        let mut desired_width = if rtl {
-            available.max.x - text_end_x + button_padding.x
-        } else {
-            text_end_x + button_padding.x - available.min.x
-        };
         if ui.visuals().collapsing_header_frame {
-            desired_width = desired_width.max(available.width()); // fill full width
+            min_size.x = min_size.x.max(ui.available_rect_before_wrap().width()); // fill full width
         }
 
-        let mut desired_size = vec2(desired_width, galley.size().y + 2.0 * button_padding.y);
-        desired_size = desired_size.at_least(ui.spacing().interact_size);
-        let (_, rect) = ui.allocate_space(desired_size);
+        // Reserve room for the icon, so the text starts at `indent`:
+        atoms.push_left(Atom::default().atom_size(vec2((spacing.indent - gap).at_least(0.0), 0.0)));
 
-        let mut header_response = ui.interact(rect, id, Sense::click());
-        // The galley paints relative to its own rect; anchor its reading-start
-        // edge on the text anchor, so one with a non-`Align::LEFT` halign (e.g.
-        // a user-supplied `LayoutJob`) keeps filling its allocated rect.
-        let text_pos = pos2(
-            text_anchor_x,
-            header_response.rect.center().y - galley.size().y / 2.0,
-        ) - if rtl {
-            vec2(galley.rect.right(), 0.0)
-        } else {
-            vec2(galley.rect.left(), 0.0)
-        };
+        let prepared = WidgetAtom::new(atoms)
+            .id(id)
+            .sense(Sense::click())
+            .fallback_font(TextStyle::Button)
+            .wrap_mode(wrap_mode.unwrap_or(TextWrapMode::Extend))
+            .align2(emath::Align2::LEFT_CENTER)
+            .gap(gap)
+            .frame(Frame::NONE.inner_margin(margin))
+            .min_size(min_size)
+            .allocate(ui);
+
+        let mut header_response = prepared.response.clone();
+        let rect = header_response.rect;
 
         let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, default_open);
         if let Some(open) = open {
@@ -619,8 +606,9 @@ impl CollapsingHeader {
             header_response.mark_changed();
         }
 
-        header_response.widget_info(|| {
-            WidgetInfo::labeled(Role::DisclosureTriangle, ui.is_enabled(), galley.text())
+        header_response.widget_info(|| match &text {
+            Some(text) => WidgetInfo::labeled(Role::DisclosureTriangle, ui.is_enabled(), text),
+            None => WidgetInfo::new(Role::DisclosureTriangle),
         });
 
         ui.ctx().accesskit_node_builder(header_response.id, |node| {
@@ -656,6 +644,9 @@ impl CollapsingHeader {
             }
 
             {
+                // The icon column sits at the reading-start edge: physical left
+                // under LTR, mirrored to the right under RTL.
+                let rtl = ui.is_rtl();
                 let (mut icon_rect, _) = ui.spacing().icon_rectangles(header_response.rect);
                 icon_rect.set_center(pos2(
                     if rtl {
@@ -673,7 +664,9 @@ impl CollapsingHeader {
                 }
             }
 
-            ui.painter().galley(text_pos, galley, visuals.text_color());
+            let mut prepared = prepared;
+            prepared.container.fallback_text_color = visuals.text_color();
+            prepared.paint(ui);
         }
 
         Prepared {

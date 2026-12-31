@@ -130,7 +130,6 @@ epaint_default_fonts = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true
-mimalloc.workspace = true
 similar-asserts.workspace = true
 
 # The text tests (shaping, kerning, wrapping, the byte-identity pins) exercise
@@ -140,6 +139,9 @@ similar-asserts.workspace = true
 # examples without changing what a normal build of epaint or its dependents
 # compiles in. `test_fonts` in `text_layout.rs` installs them for the tests.
 epaint_default_fonts.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+mimalloc.workspace = true
 
 
 [[bench]]

@@ -5,6 +5,7 @@
 #![expect(clippy::unwrap_used)] // TODO(emilk): avoid unwraps
 
 mod accessibility;
+mod alignment;
 mod builder;
 pub mod rtl_font;
 #[cfg(feature = "snapshot")]
@@ -45,7 +46,7 @@ use egui::{
     epaint::{ClippedShape, RectShape},
     style::ScrollAnimation,
 };
-use kittest::Queryable;
+use kittest::{NodeT as _, Queryable};
 
 use crate::{
     app_kind::{AppKind, UiRunOutput},
@@ -88,6 +89,15 @@ pub struct ExceededMaxStepsError {
     pub diagnostic_max_steps: u64,
 
     pub repaint_causes: Vec<RepaintCause>,
+
+    /// Was the ui still doing multi-pass frames (see [`egui::Context::request_discard`])
+    /// when we reached [`Self::max_steps`]?
+    pub multipass: bool,
+
+    /// The labels of the widgets that were still busy when we reached [`Self::max_steps`].
+    ///
+    /// See [`HarnessBuilder::with_wait_for_loading`].
+    pub loading: Vec<String>,
 }
 
 impl Display for ExceededMaxStepsError {
@@ -101,6 +111,18 @@ impl Display for ExceededMaxStepsError {
                 "It did not settle within {} further steps either. ",
                 self.diagnostic_max_steps
             )?,
+        }
+
+        if self.multipass {
+            write!(
+                f,
+                "The ui kept calling Context::request_discard, \
+                and the harness waits for a single-pass frame. "
+            )?;
+        }
+
+        if !self.loading.is_empty() {
+            write!(f, "The ui was still loading: {:?}. ", self.loading)?;
         }
 
         write!(
@@ -155,11 +177,14 @@ pub struct Harness<'a, State = ()> {
     max_steps: u64,
     step_dt: f32,
     wait_for_pending_images: bool,
+    wait_for_loading: bool,
     check_accessibility: bool,
     queued_events: EventQueue,
 
     #[cfg(feature = "snapshot")]
     default_snapshot_options: SnapshotOptions,
+    #[cfg(feature = "snapshot")]
+    check_painted_vertical_alignment: bool,
     #[cfg(feature = "snapshot")]
     snapshot_results: SnapshotResults,
 }
@@ -205,6 +230,7 @@ impl<'a, State> Harness<'a, State> {
             state: _,
             mut renderer,
             wait_for_pending_images,
+            wait_for_loading,
             fit_contents,
             missing_glyph_policy,
             check_accessibility,
@@ -218,6 +244,9 @@ impl<'a, State> Harness<'a, State> {
 
             #[cfg(feature = "snapshot")]
             default_snapshot_options,
+
+            #[cfg(feature = "snapshot")]
+            check_painted_vertical_alignment,
 
             // rustfmt adds this weird indentation below.
             // See: https://github.com/rust-lang/rustfmt/issues/5920
@@ -237,6 +266,12 @@ impl<'a, State> Harness<'a, State> {
             style.visuals.text_cursor.blink = false;
             style.scroll_animation = ScrollAnimation::none();
             style.animation_time = 0.0;
+
+            // Keep the debug overlay out of snapshots
+            #[cfg(debug_assertions)]
+            {
+                style.debug.consecutive_multipass_warning_cutoff = None;
+            }
         });
         let mut input = egui::RawInput {
             screen_rect: Some(screen_rect),
@@ -284,11 +319,15 @@ impl<'a, State> Harness<'a, State> {
             max_steps,
             step_dt,
             wait_for_pending_images,
+            wait_for_loading,
             check_accessibility,
             queued_events: Default::default(),
 
             #[cfg(feature = "snapshot")]
             default_snapshot_options,
+
+            #[cfg(feature = "snapshot")]
+            check_painted_vertical_alignment,
 
             #[cfg(feature = "snapshot")]
             snapshot_results: SnapshotResults::default(),
@@ -463,6 +502,7 @@ impl<'a, State> Harness<'a, State> {
     /// Run until
     /// - all animations are done
     /// - no more repaints are requested
+    /// - the last frame needed only a single pass (see [`egui::Context::request_discard`])
     ///
     /// Returns the number of frames that were run.
     ///
@@ -501,7 +541,7 @@ impl<'a, State> Harness<'a, State> {
             0
         };
         let last_diagnostic_step = self.max_steps.saturating_add(diagnostic_max_steps);
-        let mut repaint_causes_at_max_steps = None;
+        let mut causes_at_max_steps = None;
 
         let mut steps = 0;
         loop {
@@ -509,31 +549,46 @@ impl<'a, State> Harness<'a, State> {
             self.step();
 
             let wait_for_images = self.wait_for_pending_images && self.ctx.has_pending_images();
+            let loading = if self.wait_for_loading {
+                self.loading()
+            } else {
+                Vec::new()
+            };
+            let is_loading = !loading.is_empty();
 
             // We only care about immediate repaints
-            if self.root_viewport_output().repaint_delay != Duration::ZERO && !wait_for_images {
-                if let Some(repaint_causes) = repaint_causes_at_max_steps {
+            let wants_repaint = self.root_viewport_output().repaint_delay == Duration::ZERO;
+            let multipass = 1 < self.output.platform_output.num_completed_passes;
+
+            if !wants_repaint && !multipass && !wait_for_images && !is_loading {
+                if let Some((repaint_causes, multipass, loading)) = causes_at_max_steps {
                     return Err(ExceededMaxStepsError {
                         max_steps: self.max_steps,
                         steps_to_settle: Some(steps),
                         diagnostic_max_steps,
                         repaint_causes,
+                        multipass,
+                        loading,
                     });
                 }
                 break;
-            } else if sleep || wait_for_images {
+            } else if sleep || wait_for_images || (is_loading && steps <= self.max_steps) {
+                // Give background work time to finish, but don't sleep through the diagnostic steps.
                 std::thread::sleep(Duration::from_secs_f32(self.step_dt));
             }
-            if steps > self.max_steps && repaint_causes_at_max_steps.is_none() {
-                repaint_causes_at_max_steps = Some(self.ctx.repaint_causes());
+            if steps > self.max_steps && causes_at_max_steps.is_none() {
+                causes_at_max_steps = Some((self.ctx.repaint_causes(), multipass, loading));
             }
             if steps > last_diagnostic_step {
+                let (repaint_causes, multipass, loading) = causes_at_max_steps
+                    .unwrap_or_else(|| (self.ctx.repaint_causes(), multipass, self.loading()));
                 return Err(ExceededMaxStepsError {
                     max_steps: self.max_steps,
                     steps_to_settle: None,
                     diagnostic_max_steps,
-                    repaint_causes: repaint_causes_at_max_steps
-                        .unwrap_or_else(|| self.ctx.repaint_causes()),
+                    repaint_causes,
+                    multipass,
+                    loading,
                 });
             }
         }
@@ -546,9 +601,20 @@ impl<'a, State> Harness<'a, State> {
         Ok(steps)
     }
 
+    /// The label (or value) of spinners and loading indicators.
+    fn loading(&self) -> Vec<String> {
+        self.query_all(kittest::by().predicate(|node| node.is_busy()))
+            .map(|node| {
+                let node = node.accesskit_node();
+                node.label().or_else(|| node.value()).unwrap_or_default()
+            })
+            .collect()
+    }
+
     /// Run until
     /// - all animations are done
     /// - no more repaints are requested
+    /// - the last frame needed only a single pass (see [`egui::Context::request_discard`])
     /// - the maximum number of steps is reached (See [`HarnessBuilder::with_max_steps`])
     ///
     /// Returns the number of steps that were run.
@@ -569,6 +635,7 @@ impl<'a, State> Harness<'a, State> {
     /// Run until
     /// - all animations are done
     /// - no more repaints are requested
+    /// - the last frame needed only a single pass (see [`egui::Context::request_discard`])
     /// - the maximum number of steps is reached (See [`HarnessBuilder::with_max_steps`])
     ///
     /// Returns the number of steps that were run, or None if the maximum number of steps was exceeded.
@@ -591,6 +658,7 @@ impl<'a, State> Harness<'a, State> {
     /// Runs until
     /// - all animations are done
     /// - no more repaints are requested
+    /// - the last frame needed only a single pass (see [`egui::Context::request_discard`])
     /// - the maximum number of steps is reached (See [`HarnessBuilder::with_max_steps`])
     ///
     /// Returns the number of steps that were run.

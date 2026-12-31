@@ -186,8 +186,10 @@ impl Placer {
         );
         self.region.sanity_check();
 
-        if let Some(grid) = &mut self.grid {
+        let frame_rect = if let Some(grid) = &mut self.grid {
             grid.advance(&mut self.region.cursor, frame_rect, widget_rect);
+            // Include the margin of the cell:
+            grid.cell_rect_around(frame_rect)
         } else {
             self.layout.advance_after_rects(
                 &mut self.region.cursor,
@@ -195,7 +197,8 @@ impl Placer {
                 widget_rect,
                 item_spacing,
             );
-        }
+            frame_rect
+        };
 
         // The reported `min_rect` must hug the content. A frame stretched to the available
         // width (vertical layouts with `Align::Center` cross alignment, or justified ones —

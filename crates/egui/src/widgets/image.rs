@@ -432,7 +432,16 @@ impl Widget for Image<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let tlr = self.load_for_size(ui.ctx(), ui.available_size());
         let image_source_size = tlr.as_ref().ok().and_then(|t| t.size());
-        let ui_size = self.calc_size(ui.available_size(), image_source_size);
+        let ui_size = if tlr.is_err() && !matches!(self.size.fit, ImageFit::Exact(_)) {
+            // Scaling the fallback size up to fit the available space would leave a big empty
+            // area around the error message, so take only the space the message needs.
+            let max_size = ui.available_size().min(self.size.max_size);
+            error_galley(ui, self.alt_text.as_deref(), max_size.x)
+                .size()
+                .min(max_size)
+        } else {
+            self.calc_size(ui.available_size(), image_source_size)
+        };
 
         let (rect, response) = ui.allocate_exact_size(ui_size, self.sense);
         response.widget_info(|| {
@@ -708,39 +717,7 @@ pub fn paint_texture_load_result(
             }
         }
         Err(_) => {
-            let font_id = TextStyle::Body.resolve(ui.style());
-            let mut job = LayoutJob {
-                wrap: TextWrapping::truncate_at_width(rect.width()),
-                halign: Align::Center,
-                language: ui.language(),
-                ..Default::default()
-            };
-            job.append(
-                "⚠️",
-                0.0,
-                TextFormat::simple(font_id.clone(), ui.visuals().error_fg_color),
-            );
-            if let Some(alt_text) = alt_text {
-                job.append(
-                    alt_text,
-                    ui.spacing().item_spacing.x,
-                    TextFormat::simple(font_id, ui.visuals().text_color()),
-                );
-            }
-            // This site builds its job directly, so it never passes through
-            // `WidgetText::into_galley_impl` and must stamp the reading direction
-            // itself, the same way: right-to-left only when the interface is
-            // right-to-left AND first-strong has an opinion about the text; an
-            // explicit job direction still wins. Under a left-to-right interface the
-            // helper returns `None` and the job is untouched.
-            job.direction = job.direction.or_else(|| {
-                stamped_direction(
-                    ui.style(),
-                    alt_text.unwrap_or(job.text.as_str()),
-                    DirectionStamp::Label,
-                )
-            });
-            let galley = ui.painter().layout_job(job);
+            let galley = error_galley(ui, alt_text, rect.width());
             ui.painter().galley(
                 rect.center() - Vec2::Y * galley.size().y * 0.5,
                 galley,
@@ -761,6 +738,44 @@ fn loading_hover_text(uri: &str) -> String {
 /// Like [`loading_hover_text`], for a failed load.
 fn failed_hover_text(uri: &str, err: &str) -> String {
     format!("Failed loading \u{2066}{uri}\u{2069}: {err}")
+}
+
+/// A warning sign followed by the `alt_text`, truncated to `max_width`, which shows in place of an image
+/// that failed to load.
+fn error_galley(ui: &Ui, alt_text: Option<&str>, max_width: f32) -> Arc<epaint::Galley> {
+    let font_id = TextStyle::Body.resolve(ui.style());
+    let mut job = LayoutJob {
+        wrap: TextWrapping::truncate_at_width(max_width),
+        halign: Align::Center,
+        language: ui.language(),
+        ..Default::default()
+    };
+    job.append(
+        "⚠️",
+        0.0,
+        TextFormat::simple(font_id.clone(), ui.visuals().error_fg_color),
+    );
+    if let Some(alt_text) = alt_text {
+        job.append(
+            alt_text,
+            ui.spacing().item_spacing.x,
+            TextFormat::simple(font_id, ui.visuals().text_color()),
+        );
+    }
+    // This site builds its job directly, so it never passes through
+    // `WidgetText::into_galley_impl` and must stamp the reading direction
+    // itself, the same way: right-to-left only when the interface is
+    // right-to-left AND first-strong has an opinion about the text; an
+    // explicit job direction still wins. Under a left-to-right interface the
+    // helper returns `None` and the job is untouched.
+    job.direction = job.direction.or_else(|| {
+        stamped_direction(
+            ui.style(),
+            alt_text.unwrap_or(job.text.as_str()),
+            DirectionStamp::Label,
+        )
+    });
+    ui.painter().layout_job(job)
 }
 
 /// Attach tooltips like "Loading…" or "Failed loading: …".
@@ -852,7 +867,7 @@ impl<T: Into<SizedTexture>> From<T> for ImageSource<'static> {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 pub struct ImageOptions {
     /// Select UV range. Default is (0,0) in top-left, (1,1) bottom right.
@@ -1021,7 +1036,7 @@ fn are_animated_image_bytes(bytes: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{failed_hover_text, loading_hover_text};
+    use super::*;
 
     #[test]
     fn hover_texts_isolate_the_uri() {
@@ -1048,5 +1063,27 @@ mod tests {
             failed_hover_text("image", "no matching loader"),
             "Failed loading \u{2066}image\u{2069}: no matching loader"
         );
+    }
+
+    #[test]
+    fn an_image_that_fails_to_load_takes_only_the_space_of_its_error_message() {
+        crate::__run_test_ui(|ui| {
+            let available_width = ui.available_width();
+            let response = ui.add(
+                Image::new("does-not-exist.png")
+                    .alt_text("alt text")
+                    .max_width(available_width),
+            );
+            let size = response.rect.size();
+            assert!(size.x < available_width / 2.0, "{size:?}");
+            assert!(
+                size.y < 2.0 * ui.text_style_height(&TextStyle::Body),
+                "{size:?}"
+            );
+
+            let exact_size = Vec2::splat(100.0);
+            let response = ui.add(Image::new("does-not-exist.png").fit_to_exact_size(exact_size));
+            assert_eq!(response.rect.size(), exact_size);
+        });
     }
 }

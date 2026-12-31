@@ -17,12 +17,12 @@ use epaint::{
     },
 };
 use fontique::{
-    Collection, CollectionOptions, FallbackKey, GenericFamily, Language, QueryFont, QueryStatus,
-    Script, SourceCache, SourceCacheOptions,
+    Collection, CollectionOptions, FallbackKey, GenericFamily, Language, QueryFamily, QueryFont,
+    QueryStatus, Script, SourceCache, SourceCacheOptions,
 };
 use poll_promise::Promise;
 use read_fonts::{
-    TableProvider as _,
+    ResolveNullableOffset as _, TableProvider as _,
     tables::layout::{FeatureList, FeatureRecord},
     types::Tag,
 };
@@ -130,41 +130,50 @@ impl FontProvider for SystemFontProvider {
         };
 
         let font = if let Some(script) = cluster_script(cluster) {
-            // The fallback for a script may be a single font for one locale,
-            // e.g. a Japanese font for Han, which lacks many Simplified Chinese characters.
-            // So if it can't render the char, try the other locales of the script:
-            // TODO(https://github.com/linebender/parley/issues/644): remove `other_locales`
-            // once fontique falls back per char (https://github.com/linebender/parley/pull/689).
-            core::iter::chain(
-                [self.locale.as_ref()],
-                other_locales(script).iter().map(Some),
+            find_font_for_script(
+                collection,
+                source_cache,
+                generics,
+                script,
+                self.locale.as_ref(),
+                base_char,
             )
-            .find_map(|locale| {
-                let mut query = collection.query(source_cache);
-                query.set_families(generics.iter().copied());
-                query.set_fallbacks(fallback_key(script, locale));
-                find_font(&mut query, base_char)
-            })
         } else {
             // Punctuation, symbols, emoji, etc. belong to no script, so there is no fallback for them.
             // Try the generic families instead.
-            let mut query = collection.query(source_cache);
-            query.set_families(
-                generics
-                    .iter()
-                    .copied()
-                    .chain([
-                        GenericFamily::SystemUi,
-                        GenericFamily::Emoji,
-                        GenericFamily::Math,
-                        GenericFamily::Serif,
-                    ])
-                    .chain(
-                        (!generics.contains(&GenericFamily::Monospace))
-                            .then_some(GenericFamily::Monospace),
-                    ),
-            );
-            find_font(&mut query, base_char)
+            let from_generic_families = {
+                let mut query = collection.query(source_cache);
+                query.set_families(
+                    generics
+                        .iter()
+                        .copied()
+                        .chain([
+                            GenericFamily::SystemUi,
+                            GenericFamily::Emoji,
+                            GenericFamily::Math,
+                            GenericFamily::Serif,
+                        ])
+                        .chain(
+                            (!generics.contains(&GenericFamily::Monospace))
+                                .then_some(GenericFamily::Monospace),
+                        )
+                        .map(QueryFamily::Generic),
+                );
+                find_font(&mut query, base_char)
+            };
+
+            // Fullwidth forms (＂：｜) and CJK punctuation (、。「」) also belong to no script,
+            // but only the CJK fonts have them. So try the Han fonts too:
+            from_generic_families.or_else(|| {
+                find_font_for_script(
+                    collection,
+                    source_cache,
+                    generics,
+                    HAN,
+                    self.locale.as_ref(),
+                    base_char,
+                )
+            })
         }?;
 
         let family_name = collection.family_name(font.family.0).unwrap_or("unknown");
@@ -181,6 +190,29 @@ impl FontProvider for SystemFontProvider {
             }],
         })
     }
+}
+
+/// The first font of `generics` or the fallback fonts of `script` that can render `c`.
+///
+/// The fallback for a script may be a single font for one locale,
+/// e.g. a Japanese font for Han, which lacks many Simplified Chinese characters.
+/// So if the font for `locale` can't render the char, try the other locales of the script.
+// TODO(https://github.com/linebender/parley/issues/644): remove `other_locales`
+// once fontique falls back per char (https://github.com/linebender/parley/pull/689).
+fn find_font_for_script(
+    collection: &mut Collection,
+    source_cache: &mut SourceCache,
+    generics: &[GenericFamily],
+    script: Script,
+    locale: Option<&Language>,
+    c: char,
+) -> Option<QueryFont> {
+    core::iter::chain([locale], other_locales(script).iter().map(Some)).find_map(|locale| {
+        let mut query = collection.query(source_cache);
+        query.set_families(generics.iter().copied().map(QueryFamily::Generic));
+        query.set_fallbacks(fallback_key(script, locale));
+        find_font(&mut query, c)
+    })
 }
 
 /// The first font in the query that can render `c`.
@@ -269,16 +301,24 @@ const ARABIC_JOINING_FEATURES: [Tag; 3] = [Tag::new(b"init"), Tag::new(b"medi"),
 /// isolated codepoints but none of these features renders Arabic as disconnected
 /// letters, so [`can_render`] rejects it for Arabic characters. Legacy AAT fonts shape
 /// joining with a `morx` table instead of GSUB, which also counts. The older `mort`
-/// table is not exposed by `read-fonts`, so it is not accepted.
+/// table is exposed by `read-fonts` but is not accepted.
 fn has_arabic_shaping(font_ref: &skrifa::FontRef<'_>) -> bool {
     if font_ref.morx().is_ok() {
         return true;
     }
-    font_ref
-        .gsub()
-        .ok()
-        .and_then(|gsub| gsub.feature_list().ok())
+    gsub_feature_list(font_ref)
         .is_some_and(|feature_list| feature_list_covers(&feature_list, &ARABIC_JOINING_FEATURES))
+}
+
+/// The GSUB feature list of `font_ref`, if the font has one.
+///
+/// `read-fonts` 0.46 removed the `Gsub::feature_list` convenience method,
+/// so the feature list offset is resolved manually.
+fn gsub_feature_list<'a>(font_ref: &skrifa::FontRef<'a>) -> Option<FeatureList<'a>> {
+    let gsub = font_ref.gsub().ok()?;
+    gsub.feature_list_offset()
+        .resolve(gsub.offset_data())
+        .and_then(|feature_list| feature_list.ok())
 }
 
 /// Does a GSUB feature list contain every tag in `needed`?
@@ -347,7 +387,18 @@ mod tests {
         assert_eq!(script_of('1'), None);
         assert_eq!(script_of('⌥'), None);
         assert_eq!(script_of('\u{0301}'), None); // combining acute accent
+
+        // Fullwidth forms and CJK punctuation belong to no script, unlike fullwidth letters:
+        for c in FULLWIDTH_FORMS_AND_CJK_PUNCTUATION {
+            assert_eq!(script_of(c), None, "{c:?}");
+        }
+        assert_eq!(script_of('Ａ'), Some(Script::from_bytes(*b"Latn")));
+        assert_eq!(script_of('ｱ'), Some(Script::from_bytes(*b"Kana")));
     }
+
+    /// Script-less characters that only the CJK fonts have (<https://github.com/emilk/egui/issues/8842>).
+    const FULLWIDTH_FORMS_AND_CJK_PUNCTUATION: [char; 8] =
+        ['＂', '：', '｜', '、', '。', '「', '〜', '￥'];
 
     #[test]
     fn cluster_scripts() {
@@ -399,7 +450,8 @@ mod tests {
         let font_ref = skrifa::FontRef::new(font_test_data::NOTOSERIF_AUTOHINT_SHAPING).unwrap();
         assert!(!has_arabic_shaping(&font_ref));
 
-        let feature_list = font_ref.gsub().unwrap().feature_list().unwrap();
+        let feature_list =
+            gsub_feature_list(&font_ref).expect("the fixture has a GSUB feature list");
         // It covers its own features…
         assert!(feature_list_covers(
             &feature_list,
@@ -462,7 +514,9 @@ mod tests {
     fn finds_system_fonts() {
         let provider = SystemFontProvider::new();
         for (c, script) in [
+            ('a', "Latin"),
             ('日', "CJK"),
+            ('ｱ', "Katakana"),
             ('ع', "Arabic"),
             ('א', "Hebrew"),
             ('क', "Devanagari"),
@@ -488,6 +542,37 @@ mod tests {
                     has_arabic_shaping(&font_ref),
                     "{insert:?} does not support Arabic joining"
                 );
+            }
+        }
+    }
+
+    /// Fullwidth forms and CJK punctuation belong to no script, and the generic families lack them,
+    /// so they must come from the Han fonts, whatever the locale.
+    #[test]
+    #[ignore = "Depends on which fonts are installed on this machine"]
+    #[expect(clippy::print_stdout)]
+    fn finds_fullwidth_forms_and_cjk_punctuation() {
+        for locale in [
+            None,
+            Some("ja-JP"),
+            Some("zh-SG"),
+            Some("zh-TW"),
+            Some("ko"),
+            Some("de-DE"),
+            Some("en-US"),
+        ] {
+            let provider = SystemFontProvider::new().with_locale(locale);
+            for c in FULLWIDTH_FORMS_AND_CJK_PUNCTUATION {
+                let cluster = c.to_string();
+                let request = FallbackRequest {
+                    cluster: &cluster,
+                    family: &FontFamily::Proportional,
+                };
+                let Some(insert) = provider.font_for(&request) else {
+                    panic!("No system font for {c:?} with locale {locale:?}");
+                };
+                println!("{locale:?} {c:?}: {}", insert.name);
+                assert!(insert.name.starts_with("system:"));
             }
         }
     }
