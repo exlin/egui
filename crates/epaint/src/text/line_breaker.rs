@@ -247,7 +247,7 @@ impl LineBreaker for SeaLineBreaker {
 
 #[cfg(all(test, feature = "sea_dictionary"))]
 mod tests {
-    use alloc::{vec, vec::Vec};
+    use alloc::vec;
     use unicode_segmentation::UnicodeSegmentation as _;
 
     use super::*;

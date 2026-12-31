@@ -5,7 +5,6 @@
 //! header verbatim; the header lines (and the leading BOM) are stripped at
 //! load below. Only used with the `sea_dictionary` feature.
 
-use alloc::{boxed::Box, vec::Vec};
 use std::sync::OnceLock;
 
 static THAI: &str = include_str!("dictionaries/thai.txt");
