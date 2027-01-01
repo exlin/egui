@@ -8,6 +8,11 @@
 //!
 //! Every mirrored case also asserts its LTR counterpart, so this file doubles
 //! as the LTR-unchanged regression. No snapshot assertions; geometry only.
+//!
+//! Table cells are captured as *outer* rects (the content rect plus
+//! [`egui::style::TableStyle::cell_margin`]), which is what "the cell hugs the
+//! edge" means since [`egui::style::TableStyle`] gained `cell_margin`;
+//! column widths and drag deltas are inner widths, as on main.
 
 use egui::{
     Context, Event, FullOutput, Modifiers, PointerButton, Pos2, RawInput, Rect, Vec2, pos2, vec2,
@@ -62,6 +67,12 @@ fn button_event(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
 
 // ---------------------------------------------------------------------------
 
+/// The outer rect of the table cell whose contents are laid out in `ui`:
+/// the content rect plus the table's [`egui::style::TableStyle::cell_margin`].
+fn outer_cell_rect(ui: &egui::Ui) -> Rect {
+    ui.max_rect() + ui.visuals().table.cell_margin
+}
+
 /// The cell rects of the first two rows of a three-column table
 /// (two exact columns followed by a remainder column), captured on a
 /// settled frame.
@@ -79,9 +90,9 @@ fn table_cell_rects(rtl: bool) -> [Vec<Rect>; 2] {
                 .body(|mut body| {
                     for cells in &mut captured {
                         body.row(20.0, |mut row| {
-                            row.col(|ui| cells.push(ui.max_rect()));
-                            row.col(|ui| cells.push(ui.max_rect()));
-                            row.col(|ui| cells.push(ui.max_rect()));
+                            row.col(|ui| cells.push(outer_cell_rect(ui)));
+                            row.col(|ui| cells.push(outer_cell_rect(ui)));
+                            row.col(|ui| cells.push(outer_cell_rect(ui)));
                         });
                     }
                 });
@@ -102,7 +113,9 @@ fn table_columns_follow_the_reading_direction() {
     for rtl in [false, true] {
         let rows = table_cell_rects(rtl);
         let (first, second) = (&rows[0], &rows[1]);
-        let advance = COLUMN_WIDTH + SPACING_X;
+        // Columns are inner widths and the gap between two cells is the cell
+        // margin plus the column line between them (zero-width by default):
+        let advance = COLUMN_WIDTH + egui::style::TableStyle::default().cell_margin.sum().x;
 
         if rtl {
             assert!(
@@ -206,13 +219,14 @@ fn horizontal_strip_cells_follow_the_reading_direction() {
 
 /// Drag the separator after the first column of a two-column table
 /// (exact + resizable, then remainder) by 40 points in the direction that
-/// should widen the first column, and return its settled rect.
-fn dragged_first_column_rect(rtl: bool) -> Rect {
+/// should widen the first column, and return its settled inner and outer
+/// rects (the outer rect is the inner rect plus the cell margin).
+fn dragged_first_column_rects(rtl: bool) -> (Rect, Rect) {
     let ctx = context(rtl);
-    let mut rect = Rect::NOTHING;
+    let mut rects = (Rect::NOTHING, Rect::NOTHING);
     let mut time = 0.0;
 
-    let mut frame = |events: Vec<Event>, out: &mut Rect, capture: bool| {
+    let mut frame = |events: Vec<Event>, out: &mut (Rect, Rect), capture: bool| {
         time += 0.1;
         let _ = run(&ctx, input_at(SCREEN, time, events), |ui| {
             TableBuilder::new(ui)
@@ -225,7 +239,8 @@ fn dragged_first_column_rect(rtl: bool) -> Rect {
                     body.row(20.0, |mut row| {
                         row.col(|ui| {
                             if capture {
-                                *out = ui.max_rect();
+                                out.0 = ui.max_rect();
+                                out.1 = outer_cell_rect(ui);
                             }
                         });
                         row.col(|_ui| {});
@@ -236,17 +251,17 @@ fn dragged_first_column_rect(rtl: bool) -> Rect {
 
     // Two idle frames so the table and its state settle, capturing the
     // pre-drag geometry:
-    frame(vec![], &mut rect, true);
-    frame(vec![], &mut rect, true);
+    frame(vec![], &mut rects, true);
+    frame(vec![], &mut rects, true);
 
     // The separator sits in the middle of the gap after the first column,
     // which is the column's reading-end side:
     let separator_x = if rtl {
-        rect.left() - 0.5 * SPACING_X
+        rects.0.left() - 0.5 * SPACING_X
     } else {
-        rect.right() + 0.5 * SPACING_X
+        rects.0.right() + 0.5 * SPACING_X
     };
-    let y = rect.center().y;
+    let y = rects.0.center().y;
 
     // Drag 40 points in the widening direction: rightward under LTR,
     // leftward under RTL.
@@ -255,7 +270,7 @@ fn dragged_first_column_rect(rtl: bool) -> Rect {
 
     frame(
         vec![Event::PointerMoved(pos2(separator_x, y))],
-        &mut rect,
+        &mut rects,
         false,
     );
     frame(
@@ -264,47 +279,47 @@ fn dragged_first_column_rect(rtl: bool) -> Rect {
             PointerButton::Primary,
             true,
         )],
-        &mut rect,
+        &mut rects,
         false,
     );
     for _ in 0..2 {
-        frame(vec![Event::PointerMoved(drag_to)], &mut rect, false);
+        frame(vec![Event::PointerMoved(drag_to)], &mut rects, false);
     }
     frame(
         vec![button_event(drag_to, PointerButton::Primary, false)],
-        &mut rect,
+        &mut rects,
         false,
     );
 
     // Settle frames so the new width is laid out, and capture:
-    frame(vec![], &mut rect, false);
-    frame(vec![], &mut rect, true);
-    rect
+    frame(vec![], &mut rects, false);
+    frame(vec![], &mut rects, true);
+    rects
 }
 
 /// M3: dragging a column separator grows the column in the reading
 /// direction: rightward under LTR, leftward under RTL.
 #[test]
 fn column_drag_follows_the_reading_direction() {
-    let ltr = dragged_first_column_rect(false);
+    let (ltr_inner, ltr_outer) = dragged_first_column_rects(false);
     assert!(
-        (ltr.width() - (COLUMN_WIDTH + 40.0)).abs() <= TOLERANCE,
-        "LTR: dragging the separator rightward should widen the first column to {}, got {ltr:?}",
+        (ltr_inner.width() - (COLUMN_WIDTH + 40.0)).abs() <= TOLERANCE,
+        "LTR: dragging the separator rightward should widen the first column to {}, got {ltr_inner:?}",
         COLUMN_WIDTH + 40.0
     );
     assert!(
-        ltr.left() <= TOLERANCE,
-        "LTR: the widened first column should keep hugging the left edge, got {ltr:?}"
+        ltr_outer.left() <= TOLERANCE,
+        "LTR: the widened first column should keep hugging the left edge, got {ltr_outer:?}"
     );
 
-    let rtl = dragged_first_column_rect(true);
+    let (rtl_inner, rtl_outer) = dragged_first_column_rects(true);
     assert!(
-        (rtl.width() - (COLUMN_WIDTH + 40.0)).abs() <= TOLERANCE,
-        "RTL: dragging the separator leftward should widen the first column to {}, got {rtl:?}",
+        (rtl_inner.width() - (COLUMN_WIDTH + 40.0)).abs() <= TOLERANCE,
+        "RTL: dragging the separator leftward should widen the first column to {}, got {rtl_inner:?}",
         COLUMN_WIDTH + 40.0
     );
     assert!(
-        (SCREEN.x - rtl.right()) <= TOLERANCE,
-        "RTL: the widened first column should keep hugging the right edge, got {rtl:?}"
+        (SCREEN.x - rtl_outer.right()) <= TOLERANCE,
+        "RTL: the widened first column should keep hugging the right edge, got {rtl_outer:?}"
     );
 }
