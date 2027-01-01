@@ -12,7 +12,10 @@ use egui::{
 
 use crate::{
     StripLayout,
-    layout::{CellSize, ColumnSeparator, StripLayoutFlags, TableCellPosition, TableRowPosition},
+    layout::{
+        CellSize, ColumnSeparator, StripLayoutFlags, TableCellPosition, TableRowPosition,
+        prefer_right_to_left,
+    },
 };
 
 // -----------------------------------------------------------------=----------
@@ -106,8 +109,8 @@ impl Column {
     /// Can this column be resized by dragging the column separator?
     ///
     /// The resize line ([`egui::style::TableStyle::resize_stroke`]) replaces the column line
-    /// to the right of the column.
-    /// After the last column, it is on the right edge of the table, and takes up no space.
+    /// after the column in reading order (to its right in LTR, to its left under RTL).
+    /// After the last column, it is on the reading-end edge of the table, and takes up no space.
     ///
     /// If you don't call this, the fallback value of
     /// [`TableBuilder::resizable`] is used (which by default is `false`).
@@ -266,7 +269,8 @@ impl Default for TableScrollOptions {
 /// There are no lines on the outer edges of the table.
 /// The outline ([`egui::style::TableStyle::outer_stroke`]) is there instead.
 /// The one exception is the resize line of a resizable last column:
-/// it is painted on the right edge of the table, and takes up no space.
+/// it is painted on the reading-end edge of the table (the right edge in LTR,
+/// the left edge under RTL), and takes up no space.
 ///
 /// The fill of a row (stripe, hover, selection, header) covers the outer rects of its cells
 /// and the gaps between them, below the column lines. It does not cover the row lines.
@@ -887,7 +891,9 @@ impl Table<'_> {
             animated,
         } = scroll_options;
 
-        let cursor_position = ui.cursor().min;
+        // The rect the cells of the body are laid out in, captured from the
+        // body's `StripLayout` (its reading-start edge anchors the columns):
+        let content_rect_cell = core::cell::Cell::new(Rect::NOTHING);
 
         let mut scroll_area = ScrollArea::new([false, vscroll])
             .id_salt(state_id.with("__scroll_area"))
@@ -909,6 +915,7 @@ impl Table<'_> {
         let columns_ref = &columns;
         let widths_ref = &state.column_widths;
         let max_used_widths_ref = &mut max_used_widths;
+        let content_rect_ref = &content_rect_cell;
 
         let scroll_area_out = scroll_area.show(ui, move |ui| {
             let mut scroll_to_y_range = None;
@@ -925,6 +932,7 @@ impl Table<'_> {
                     ui.data_mut(|data| data.remove_temp::<usize>(hovered_row_index_id));
 
                 let layout = StripLayout::new_table_row(ui, cell_layout, sense, outside);
+                content_rect_ref.set(layout.rect);
 
                 add_body_contents(TableBody {
                     layout,
@@ -964,13 +972,29 @@ impl Table<'_> {
         let visible_body = scroll_area_out.inner_rect;
         let body_bottom = visible_body.top() - scroll_area_out.state.clamped_offset().y
             + scroll_area_out.content_size.y;
+
+        // The columns are laid out by `StripLayout`, which mirrors the reading
+        // direction: under RTL the declared columns advance leftward from the
+        // right edge, so the outline, the resize lines and the drag delta mirror too.
+        // The body's `StripLayout` rect anchors the columns on its reading-start edge:
+        let rtl = prefer_right_to_left(ui);
+        let content_rect = content_rect_cell.get();
+        let table_x_range = if rtl {
+            content_rect.right() - table_width..=content_rect.right()
+        } else {
+            content_rect.left()..=content_rect.left() + table_width
+        };
         let table_rect = Rect::from_x_y_ranges(
-            cursor_position.x..=cursor_position.x + table_width,
+            table_x_range,
             table_top..=body_bottom.at_most(visible_body.bottom()),
         ) - outside;
         paint_table_outline(ui, table_rect);
 
-        let mut x = cursor_position.x;
+        let mut x = if rtl {
+            content_rect.right()
+        } else {
+            content_rect.left()
+        };
         for (i, column_width) in state.column_widths.iter_mut().enumerate() {
             let column = &columns[i];
             let column_is_resizable = column.resizable == Some(true);
@@ -1005,15 +1029,27 @@ impl Table<'_> {
             }
             *column_width = width_range.clamp(*column_width);
 
-            x += column.separator_left.width() + *column_width + margin_x;
+            // The outer width of the column: its inner width plus the cell margins
+            // and the separator gap before it (in reading order):
+            let column_advance = column.separator_left.width() + *column_width + margin_x;
+            x += if rtl { -column_advance } else { column_advance };
 
             if column.is_auto() && (is_sizing_pass || !column_is_resizable) {
                 *column_width = width_range.clamp(max_used_widths[i]);
             } else if column_is_resizable {
                 let resize_id = column_resize_id(state_id, i);
 
+                // The resize line replaces the column line after this column in reading
+                // order (on its right in LTR, on its left under RTL). After the last
+                // column it is painted on the reading-end edge of the table:
                 let line_x = if let Some(next) = columns.get(i + 1) {
-                    x + 0.5 * next.separator_left.width()
+                    if rtl {
+                        x - 0.5 * next.separator_left.width()
+                    } else {
+                        x + 0.5 * next.separator_left.width()
+                    }
+                } else if rtl {
+                    table_rect.left()
                 } else {
                     table_rect.right()
                 };
@@ -1031,7 +1067,14 @@ impl Table<'_> {
                 } else if resize_response.dragged()
                     && let Some(pointer) = ui.ctx().pointer_latest_pos()
                 {
-                    let mut new_width = *column_width + pointer.x - line_x;
+                    // Under RTL the columns extend leftward, so dragging
+                    // leftward widens the column:
+                    let drag_delta = if rtl {
+                        line_x - pointer.x
+                    } else {
+                        pointer.x - line_x
+                    };
+                    let mut new_width = *column_width + drag_delta;
                     if !column.clip {
                         // Unless we clip we don't want to shrink below the
                         // size that was actually used.
@@ -1045,7 +1088,13 @@ impl Table<'_> {
                     }
                     new_width = width_range.clamp(new_width);
 
-                    let line_x = line_x - *column_width + new_width;
+                    // The line sits on the reading-end edge of the column,
+                    // so it moves with the width change (rightward in LTR, leftward under RTL):
+                    let line_x = if rtl {
+                        line_x + *column_width - new_width
+                    } else {
+                        line_x - *column_width + new_width
+                    };
                     (p0.x, p1.x) = (line_x, line_x);
 
                     *column_width = new_width;

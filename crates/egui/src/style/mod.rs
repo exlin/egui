@@ -16,10 +16,7 @@ mod widget_visuals;
 use alloc::{collections::BTreeMap, sync::Arc};
 use emath::Align;
 
-use crate::{
-    FontId, Response, TextWrapMode,
-    widgets::{DragValue, reset_button},
-};
+use crate::{FontId, Response, TextWrapMode, widgets::DragValue};
 
 #[cfg(debug_assertions)]
 pub use self::debug_options::DebugOptions;
@@ -191,6 +188,14 @@ pub struct Style {
 
     /// The animation that should be used when scrolling a [`crate::ScrollArea`] using e.g. [`crate::Ui::scroll_to_rect`].
     pub scroll_animation: ScrollAnimation,
+
+    /// Mirror egui-owned widget chrome and default placements for a right-to-left interface
+    /// language (Arabic, Hebrew, Persian, Urdu): collapsing-header triangles point left,
+    /// checkbox/radio icons swap sides, window title bars put the close button on the left,
+    /// submenus open reading-end first, slider and progress-bar fills grow from the reading
+    /// start. Set it through [`crate::Context::set_right_to_left`]; content geometry
+    /// (canvases, numeric fields) stays left-to-right.
+    pub right_to_left: bool,
 }
 
 // Compile-time check that `Style` is `Send + Sync` on every target.
@@ -252,6 +257,7 @@ impl Default for Style {
             url_in_tooltip: false,
             always_scroll_the_only_direction: false,
             scroll_animation: ScrollAnimation::default(),
+            right_to_left: false,
         }
     }
 }
@@ -277,6 +283,7 @@ impl Style {
             url_in_tooltip,
             always_scroll_the_only_direction,
             scroll_animation,
+            right_to_left,
         } = self;
 
         crate::Grid::new("_options").show(ui, |ui| {
@@ -377,6 +384,14 @@ impl Style {
             );
             hover_highlight.ui(ui);
             ui.end_row();
+
+            ui.label("Right-to-left");
+            ui.checkbox(right_to_left, "Mirror widget chrome")
+                .on_hover_text(
+                    "Mirror egui-owned widget chrome (triangles, icons, title bars, menus) \
+                     and slider/progress fills for right-to-left interface languages",
+                );
+            ui.end_row();
         });
 
         ui.collapsing("🔠 Text styles", |ui| text_styles_ui(ui, text_styles));
@@ -400,6 +415,12 @@ impl Style {
                 "If scrolling is enabled for only one direction, allow horizontal scrolling without pressing shift",
             );
 
-        ui.vertical_centered(|ui| reset_button(ui, self, "Reset style"));
+        // Resetting the style must not silently clear the interface direction
+        // toggled in this same panel: the reset value keeps `right_to_left`.
+        let reset = Self {
+            right_to_left: *right_to_left,
+            ..Self::default()
+        };
+        ui.vertical_centered(|ui| crate::reset_button_with(ui, self, "Reset style", reset));
     }
 }

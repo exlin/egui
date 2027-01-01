@@ -85,3 +85,6 @@ windows = { workspace = true, optional = true, features = [
   "Win32_Graphics_DirectComposition",
   "Win32_System_LibraryLoader",
 ] }
+
+[dev-dependencies]
+pollster = { workspace = true }

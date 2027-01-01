@@ -142,7 +142,8 @@ pub struct Visuals {
     /// Show a background behind collapsing headers.
     pub collapsing_header_frame: bool,
 
-    /// Draw a vertical line left of indented region, in e.g. [`crate::CollapsingHeader`].
+    /// Draw a vertical line at the reading edge of indented regions (on the left in
+    /// left-to-right layouts), in e.g. [`crate::CollapsingHeader`].
     pub indent_has_left_vline: bool,
 
     /// Stripe all grids and tables.
@@ -694,7 +695,7 @@ impl Visuals {
             ui.checkbox(collapsing_header_frame, "Collapsing header has a frame");
             ui.checkbox(
                 indent_has_left_vline,
-                "Paint a vertical line to the left of indented regions",
+                "Draw a vertical line at the reading edge of indented regions",
             );
 
             ui.checkbox(slider_trailing_fill, "Add trailing color to sliders");

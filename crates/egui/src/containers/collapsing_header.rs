@@ -162,8 +162,12 @@ impl CollapsingState {
         let id = self.id;
         self.show_body_unindented(ui, |ui| {
             ui.indent(id, |ui| {
-                // make as wide as the header:
-                ui.expand_to_include_x(header_response.rect.right());
+                // make as wide as the header (its reading-end edge):
+                if ui.is_rtl() {
+                    ui.expand_to_include_x(header_response.rect.left());
+                } else {
+                    ui.expand_to_include_x(header_response.rect.right());
+                }
                 add_body(ui)
             })
             .inner
@@ -342,7 +346,10 @@ pub fn paint_default_icon(ui: &mut Ui, openness: f32, response: &Response) {
     let rect = Rect::from_center_size(rect.center(), vec2(rect.width(), rect.height()) * 0.75);
     let rect = rect.expand(visuals.expansion);
     use core::f32::consts::TAU;
-    let rotation = remap(openness, 0.0..=1.0, -TAU * 0.25..=0.0);
+    // In a right-to-left interface the closed triangle points left, the reading-start
+    // direction; the open triangle points down in both directions.
+    let closed_rotation = if ui.is_rtl() { TAU * 0.25 } else { -TAU * 0.25 };
+    let rotation = remap(openness, 0.0..=1.0, closed_rotation..=0.0);
 
     ui.painter().add(epaint::Shape::rotated_triangle(
         rect,
@@ -566,6 +573,7 @@ impl CollapsingHeader<'_> {
         let mut margin = Margin::from(spacing.button_padding);
         margin.left = 0;
         let mut min_size = spacing.interact_size;
+
         if ui.visuals().collapsing_header_frame {
             min_size.x = min_size.x.max(ui.available_rect_before_wrap().width()); // fill full width
         }
@@ -636,9 +644,16 @@ impl CollapsingHeader<'_> {
             }
 
             {
+                // The icon column sits at the reading-start edge: physical left
+                // under LTR, mirrored to the right under RTL.
+                let rtl = ui.is_rtl();
                 let (mut icon_rect, _) = ui.spacing().icon_rectangles(header_response.rect);
                 icon_rect.set_center(pos2(
-                    header_response.rect.left() + ui.spacing().indent / 2.0,
+                    if rtl {
+                        header_response.rect.right() - ui.spacing().indent / 2.0
+                    } else {
+                        header_response.rect.left() + ui.spacing().indent / 2.0
+                    },
                     header_response.rect.center().y,
                 ));
                 let icon_response = header_response.clone().with_new_rect(icon_rect);

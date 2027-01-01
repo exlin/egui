@@ -190,6 +190,7 @@ impl AppRunner {
             .or_default()
             .native_pixels_per_point = Some(super::native_pixels_per_point());
         runner.input.raw.system_theme = super::system_theme();
+        runner.input.raw.system_locale = web_sys::window().and_then(|w| w.navigator().language());
 
         Ok(runner)
     }
@@ -482,7 +483,9 @@ impl AppRunner {
         // on, see `Self::has_focus`.
         if self.egui_has_focus() {
             // egui has focus.
-            if let Some(ime) = ime {
+            // Borrow, not move: `IMEOutput` is no longer `Copy` (it carries the
+            // surrounding-text report), and `ime` is passed to `text_agent.update` below.
+            if let Some(ime) = &ime {
                 if ime.should_interrupt_composition {
                     self.text_agent.interrupt_ime_composition();
                 }
