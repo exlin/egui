@@ -74,10 +74,15 @@ fn window_app(ui: &mut egui::Ui, state: &mut Captured) {
 /// the window edges and the dragged rect stays far inside the harness, so a
 /// title-band drag moves it by exactly the drag delta (up to whole-pixel
 /// position rounding).
+///
+/// `default_pos`, not `current_pos`: since emilk/egui#8955 `current_pos` is
+/// re-applied every frame unless a drag is ongoing, so re-asserting it here
+/// would pin the window in place and make the drag tests below fail (band
+/// drag) or pass vacuously (button drags).
 fn sized_window_app(ui: &mut egui::Ui, state: &mut Captured) {
     let shown = egui::Window::new("Test window")
         .open(&mut state.open)
-        .current_pos(pos2(80.0, 80.0))
+        .default_pos(pos2(80.0, 80.0))
         .default_size(vec2(200.0, 150.0))
         .resizable(false)
         .show(ui.ctx(), |ui| {
